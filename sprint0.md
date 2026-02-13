@@ -211,3 +211,171 @@ Se pueden usar múltiples opciones como segunda fuente de autenticación:
 - Dependencia de la calidad del enlace de Internet del usuario.
 - Costos de licenciamiento y escalado.
 - Mayor complejidad operativa en entornos híbridos.
+
+## REQ-SEC-01: Autenticación digital
+
+La autenticación digital es el conjunto de procesos, tecnologías y políticas que **verifican la identidad** de usuarios, dispositivos y servicios antes de permitir acceso a recursos. En esta solución se combina **autenticación centralizada**, **MFA** y **control de acceso por roles**, alineados con normativa y políticas internas.
+
+### Marco normativo
+
+- **ISO/IEC 27001/27002** como referencia para controles de acceso, clasificación y gestión de incidentes.
+- **Ley de protección de datos personales** aplicable en Colombia (principios de finalidad, consentimiento y seguridad).
+- **Buenas prácticas de ciberseguridad** (NIST, OWASP) para autenticación segura, manejo de credenciales y auditoría.
+
+### Componentes clave de la solución
+
+1. **Directorio centralizado** (AD/LDAP) con políticas GPO.
+2. **MFA** para acceso remoto y administrativo.
+3. **SSO** para aplicaciones críticas.
+4. **Gestión de identidades** (IAM) con roles y segregación.
+5. **Auditoría y SIEM** para trazabilidad y cumplimiento.
+
+### Lógica de diseño
+
+- Alineación con controles ISO 27001/27002.
+- Enfoque en **mínimo privilegio** y **seguridad por defecto**.
+- Integración con VPN y servicios críticos.
+
+### Alternativas posibles
+
+1. **IAM en nube privada** con autenticación federada.
+2. **ZTNA** para reemplazar VPN tradicional.
+3. **Autenticación sin contraseña (FIDO2)** como estándar.
+
+### Posibles mejoras
+
+- Implementar **Risk-Based Authentication**.
+- Automatizar el ciclo de vida de cuentas (JML).
+- Monitoreo de comportamiento con UEBA.
+
+### GPO: Políticas a implementar (resumen operativo)
+
+Se definen las siguientes GPO centralizadas en el dominio, con delegación al grupo de soporte técnico (GRUPO_SOPORTE_TECNICO) cuando corresponda.
+
+- Prohibir acceso al Panel de Control (usuarios normales)
+	- GPO: "GPO_NoPanelControl" (User Configuration > Policies > Administrative Templates > Control Panel > "Prohibit access to Control Panel and PC settings" = Enabled)
+	- Objetivo: aplicar a OU=Usuarios, excluir GRUPO_SOPORTE_TECNICO.
+
+- Cambiar fondo de pantalla (todos los usuarios)
+	- GPO: "GPO_Wallpaper" (User Configuration > Policies > Administrative Templates > Desktop > "Desktop Wallpaper" = \"\\fileserver\SYSVOL\company\wallpaper\corp_bg.jpg\", Style = Fill)
+	- Objetivo: aplicar a todo el dominio (Group Policy enforced) para uniformidad.
+
+- Deshabilitar acceso al Símbolo del sistema (CMD) (usuarios normales)
+	- GPO: "GPO_NoCMD" (User Configuration > Policies > Administrative Templates > System > "Prevent access to the command prompt" = Enabled)
+	- Excluir GRUPO_SOPORTE_TECNICO si necesitan acceso.
+
+- Restringir instalaciones de software (todos excepto soporte técnico)
+	- GPO: "GPO_RestrictInstall" (Computer Configuration > Policies > Windows Settings > Security Settings > Software Restriction Policies / AppLocker)
+	- Política: permitir instalación solo a miembros de Administradores locales y GRUPO_SOPORTE_TECNICO. Firmar/centrar instaladores en \"\\fileserver\approved-software\" y publicar como recurso corporativo (SMB/FTP). Delegar permisos NTFS y compartir sólo a GRUPO_SOPORTE_TECNICO.
+
+- Deshabilitar cuenta Invitado (todos los equipos)
+	- GPO: "GPO_DisableGuest" (Computer Configuration > Windows Settings > Security Settings > Local Policies > Security Options > "Accounts: Guest account status" = Disabled)
+
+- Política de contraseñas
+	- GPO: "GPO_PasswordPolicy" (Computer Configuration > Policies > Windows Settings > Security Settings > Account Policies > Password Policy)
+		- Minimum password length = 10
+		- Password must meet complexity requirements = Enabled
+
+- Bloqueo de cuentas tras 3 intentos fallidos (desbloqueo sólo por soporte técnico)
+	- GPO: "GPO_AccountLockout" (Computer Configuration > Policies > Windows Settings > Security Settings > Account Policies > Account Lockout Policy)
+		- Account lockout threshold = 3
+		- Account lockout duration = 0 (requires manual unlock)
+		- Reset account lockout counter after = 30 minutes
+	- Delegación: conceder al GRUPO_SOPORTE_TECNICO el permiso de "Reset account lockout" en Active Directory (delegación de control) para que sólo ellos puedan desbloquear.
+
+- Instalación autorizada por analistas de soporte técnico
+	- Procedimiento: todo software autorizado se almacena en \\fileserver\approved-software; los analistas de soporte (miembros de GRUPO_SOPORTE_TECNICO) realizan la instalación mediante credenciales elevadas o mediante un mecanismo centralizado (PSExec / SCCM / Intune) que ejecute instaladores desde el share via SMB/FTP.
+	- GPO/Control: asegurar que AppLocker o SRP permita ejecuciones desde la ruta de red sólo para GRUPO_SOPORTE_TECNICO y bloquear instalación desde ubicaciones no autorizadas.
+
+Notas operativas:
+- Documentar cada GPO (objetivo, alcance, exclusiones, pruebas, rollback).
+- Probar en OU de laboratorio antes de desplegar en producción.
+- Auditar cambios y registro de acciones de GRUPO_SOPORTE_TECNICO en SIEM.
+
+### Otras Políticas y Complementos
+
+- Política de Cumplimiento de Derechos de Propiedad Intelectual
+- Política de Seguridad del Talento Humano
+- Política de Escritorio Despejado y Pantalla Limpia
+- Política de Manejo de Medios
+- Política de Trabajo Remoto y Dispositivos Móviles
+- Política de Uso de los Servicios de Red
+- Política para el Uso de Internet
+- Política de Segmentación de Redes
+- Política de Continuidad de Negocio
+- Política de Desarrollo Seguro
+- Política de Protección Contra Códigos Maliciosos
+- Política de Revisiones de Seguridad de la Información
+- Política de Seguridad en las Operaciones
+- Política de Mantenimiento de Hardware y Software
+- Política de Gestión de la Vulnerabilidad Técnica
+- Política Sobre el Uso de Servicios en la Nube
+
+### Limitaciones
+
+- Requiere alta coordinación entre TI, legal y talento humano.
+- Costos asociados a licencias y capacitación.
+- Dependencia de disciplina organizacional para cumplimiento.
+
+## REQ-SEC-02: ¿Qué es la inspección HTTPS?
+
+La **inspección HTTPS** es el proceso de **desencriptar, analizar y reencriptar** tráfico TLS/HTTPS en un punto controlado (proxy o firewall) para aplicar políticas de seguridad, detección de amenazas y filtrado de contenido. Se usa para **evitar fuga de datos**, bloquear malware y cumplir políticas de uso aceptable, sin perder visibilidad por el cifrado.
+
+### Qué es el bloqueo por DNS y por qué lo utiliza tu operador
+
+El **bloqueo por DNS** ocurre cuando los servidores DNS del operador **no resuelven** (o devuelven una IP nula) para dominios restringidos. Se utiliza porque:
+
+- Es **simple y barato** de implementar.
+- Cumple requerimientos legales cuando se ordena bloquear sitios.
+- La mayoría de usuarios **no cambia sus DNS**, por lo que el bloqueo suele ser efectivo a nivel masivo.
+
+Limitación clave: si el usuario cambia DNS (p. ej., a un proveedor público), el bloqueo puede **evitarse**.
+
+### Qué son las DNS
+
+Las DNS traducen **nombres de dominio a direcciones IP** y definen “quién eres” en términos de **resolución de nombres**. Algunos servicios DNS alternativos prometen **más privacidad**, **mejor desempeño** y **una capa extra de seguridad** (filtros anti‑malware). Sin embargo, **no evitan** que el operador vea a qué redes te conectas, ya que el tráfico aún viaja por su infraestructura.
+
+### Qué es un bloqueo por DNS
+
+Cuando el DNS del operador **no responde** o devuelve un destino inválido al consultar un dominio bloqueado. El usuario puede **cambiar el DNS en su dispositivo** para evitarlo, por eso es un método **parcial**.
+
+### Por qué se sigue utilizando este bloqueo
+
+- Cumplimiento de órdenes regulatorias.
+- Bajo costo y rápida implementación.
+- La mayoría de usuarios **no intenta saltarse el bloqueo**.
+
+### ¿Todos los operadores utilizan este bloqueo?
+
+Muchos sí, usando sistemas como filtros DNS o plataformas similares (ej. enfoques tipo “Castor”). Algunos además inspeccionan **cabeceras HTTP**, **SNI** o **IPs** para aplicar bloqueos más efectivos, incluso con HTTPS. También existen métodos como **proxies** o **VPN** que cambian la ruta del tráfico.
+
+## Componentes clave de la solución
+
+1. **Proxy/Firewall con inspección TLS** en el perímetro.
+2. **PKI corporativa** para certificados internos.
+3. **DNS filtrado** con listas de reputación.
+4. **Políticas de navegación** (bloqueo redes sociales, streaming, adultos).
+5. **Registro y SIEM** para auditoría y cumplimiento.
+
+## Lógica de diseño
+
+- El cifrado HTTPS **reduce visibilidad**; la inspección restaura control.
+- DNS filtrado **complementa** la inspección para eficiencia.
+- Se aplica **mínimo impacto** a servicios críticos y privacidad.
+
+## Alternativas posibles
+
+1. **Filtrado solo por DNS** (menos intrusivo, pero evitable).
+2. **ZTNA** para controlar acceso por identidad en lugar de inspección total.
+
+## Posibles mejoras
+
+- Políticas dinámicas con **Threat Intelligence**.
+- **Inspección selectiva** por categoría de tráfico.
+- Aislamiento de navegación con **browser isolation**.
+
+## Limitaciones
+
+- Complejidad legal y de privacidad.
+- Impacto en rendimiento si no se dimensiona.
+- No todo tráfico se puede inspeccionar (p. ej., aplicaciones con pinning TLS).
