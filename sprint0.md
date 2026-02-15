@@ -96,7 +96,7 @@ La segmentación de red es la división lógica de una red física en **subredes
 - **Aislar invitados** para acceso a Internet sin exponer la red principal.
 - **Habilitar comunicación entre máquinas virtuales** en redes virtuales aisladas de la red principal.
 
-## Componentes clave de la solución
+### Componentes clave de la solución
 
 1. **Switches gestionables L2/L3** con soporte 802.1Q.
 2. **Firewalls o routers L3** para enrutamiento inter-VLAN.
@@ -104,26 +104,26 @@ La segmentación de red es la división lógica de una red física en **subredes
 4. **NAC** para control de acceso por identidad.
 5. **Herramientas de monitoreo** para auditoría y visibilidad.
 
-## Lógica de diseño
+### Lógica de diseño
 
 - VLAN dedicadas para **voz, datos y videovigilancia** (REQ-RED-02).
 - VLAN de gestión aislada para administración.
 - Troncales limitadas a las VLAN necesarias.
 - Enrutamiento entre VLAN solo por dispositivos controlados.
 
-## Alternativas posibles
+### Alternativas posibles
 
 1. **Segmentación por microsegmentación SDN** en lugar de VLAN.
 2. **VRF-lite** para aislamiento adicional en capas 3.
 3. **VXLAN** para escalabilidad en entornos virtualizados.
 
-## Posibles mejoras
+### Posibles mejoras
 
 - Automatizar la configuración con **IaC** y plantillas.
 - Integrar **telemetría avanzada** y analítica.
 - Implementar **segmentación por identidad** con NAC/Zero Trust.
 
-## Limitaciones
+### Limitaciones
 
 - La segmentación VLAN por sí sola **no reemplaza** controles L7.
 - Requiere gestión cuidadosa de IDs y troncales.
@@ -349,7 +349,7 @@ Cuando el DNS del operador **no responde** o devuelve un destino inválido al co
 
 Muchos sí, usando sistemas como filtros DNS o plataformas similares (ej. enfoques tipo “Castor”). Algunos además inspeccionan **cabeceras HTTP**, **SNI** o **IPs** para aplicar bloqueos más efectivos, incluso con HTTPS. También existen métodos como **proxies** o **VPN** que cambian la ruta del tráfico.
 
-## Componentes clave de la solución
+### Componentes clave de la solución
 
 1. **Proxy/Firewall con inspección TLS** en el perímetro.
 2. **PKI corporativa** para certificados internos.
@@ -357,25 +357,413 @@ Muchos sí, usando sistemas como filtros DNS o plataformas similares (ej. enfoqu
 4. **Políticas de navegación** (bloqueo redes sociales, streaming, adultos).
 5. **Registro y SIEM** para auditoría y cumplimiento.
 
-## Lógica de diseño
+### Lógica de diseño
 
 - El cifrado HTTPS **reduce visibilidad**; la inspección restaura control.
 - DNS filtrado **complementa** la inspección para eficiencia.
 - Se aplica **mínimo impacto** a servicios críticos y privacidad.
 
-## Alternativas posibles
+### Alternativas posibles
 
 1. **Filtrado solo por DNS** (menos intrusivo, pero evitable).
 2. **ZTNA** para controlar acceso por identidad en lugar de inspección total.
 
-## Posibles mejoras
+### Posibles mejoras
 
 - Políticas dinámicas con **Threat Intelligence**.
 - **Inspección selectiva** por categoría de tráfico.
 - Aislamiento de navegación con **browser isolation**.
 
-## Limitaciones
+### Limitaciones
 
 - Complejidad legal y de privacidad.
 - Impacto en rendimiento si no se dimensiona.
 - No todo tráfico se puede inspeccionar (p. ej., aplicaciones con pinning TLS).
+
+## REQ-COM-01: Sistema de planificación de recursos empresariales (ERP)
+
+El ERP es un sistema integrado que **centraliza procesos clave** (finanzas, cadena de suministro, RRHH, producción y ventas), ofreciendo visibilidad en tiempo real y control transversal de la operación. En Crustáceo y asociados, el ERP debe operar **independiente** de otros países, pero con capacidad de integración futura.
+
+### Integración del sistema ERP e intercambio de datos
+
+Preguntas clave:
+
+1. **¿El sistema actual está haciendo el trabajo que necesitas?**
+2. **Si el sistema actual es protector, ¿hay un conector disponible** del proveedor de ERP o un tercero?
+3. **¿El conector funciona en tiempo real** y mantiene datos completos bidireccionales?
+
+### 12 ventajas de implementar sistemas ERP
+
+1. Ahorro de recursos
+2. Visibilidad del flujo de trabajo
+3. Informes y análisis
+4. Datos centralizados
+5. Cumplimiento normativo
+6. Gestión de riesgos a través de la movilidad
+7. Seguridad de datos
+8. Incremento de la productividad
+9. Escalabilidad
+10. Flexibilidad
+11. Servicio al cliente y gestión de socios
+12. Previsiones
+
+### 6 desafíos de la implementación de ERP
+
+1. Consideraciones presupuestarias
+2. Formación de los empleados
+3. Retos de migración y conversión de datos
+4. Resistencia al cambio
+5. Recursos de TI especializados
+6. No resuelve problemas de procesos y políticas por sí solo
+
+### El futuro del ERP
+
+- **IA y machine learning** para automatizar predicciones y decisiones.
+- **Blockchain** para trazabilidad en la cadena de suministro.
+- **Realidad aumentada (RA)** para asistencia en planta y logística.
+- **IoT** para monitoreo de equipos y producción en tiempo real.
+- **ERP unificado** con integración total de ecosistema digital.
+
+### Cómo elegir el sistema ERP adecuado
+
+1. **Evaluar necesidades** del negocio y requisitos regulatorios.
+2. **Evaluar proveedores** y su capacidad de soporte local.
+3. **Personalización y escalabilidad** según crecimiento proyectado.
+4. **TCO** (costo total de propiedad) y retorno de inversión.
+
+### Componentes clave de la solución
+
+1. **Base de datos central** y repositorio maestro de datos.
+2. **Módulos ERP prioritarios** para producción, compras, inventario y RRHH.
+3. **Integración con IVR y CRM** para seguimiento de pedidos.
+4. **Controles de acceso** alineados con REQ-SEC-01.
+5. **Alta disponibilidad y respaldo** en nube privada.
+
+### Lógica de diseño
+
+- ERP independiente para Colombia, con conectores futuros.
+- Módulos críticos desplegados primero (finanzas, SCM, HRM).
+- Datos centralizados con gobierno fuerte.
+
+### Alternativas posibles
+
+1. **Suite ERP modular** (solo módulos esenciales).
+2. **ERP open source** con desarrollo interno.
+3. **ERP híbrido** combinando núcleo local y módulos cloud.
+
+### Posibles mejoras
+
+- Integración con **BI avanzado** y analítica predictiva.
+- Automatización con **RPA** para procesos repetitivos.
+- Integrar **IoT** en línea de producción.
+
+### Limitaciones
+
+- Implementación compleja y con alto impacto organizacional.
+- Dependencia de calidad de datos históricos.
+- Requiere gestión del cambio y formación continua.
+
+## REQ-COM-02: Respuesta de voz interactiva (IVR)
+
+La **respuesta de voz interactiva (IVR)**, también conocida como árbol telefónico, es un sistema de telefonía automatizado que **gestiona llamadas entrantes** mediante tonos DTMF o reconocimiento de voz, ofreciendo autoservicio y enrutamiento inteligente. En este proyecto, la IVR debe integrarse con el ERP para consultar el estado de pedidos usando **NIT y número de pedido**.
+
+### ¿Cómo funciona una IVR?
+
+- El IVR responde la llamada, reproduce un menú y captura la selección.
+- La lógica consulta sistemas internos (ERP/BD) y devuelve la respuesta.
+- Si no resuelve, enruta al agente correcto mediante ACD.
+
+### ¿Cómo interactúan las personas que llaman con un sistema IVR?
+
+1. El cliente llama y el IVR presenta un menú telefónico.
+2. El usuario selecciona opciones con **DTMF** o voz.
+3. El IVR guía al usuario con preguntas y validaciones (NIT/pedido).
+4. Si no se resuelve, se enruta con **skill‑based routing**.
+5. El IVR entrega la llamada a un agente vía **ACD**.
+
+### Cómo la respuesta de voz interactiva beneficia a la organización
+
+- Reduce tiempos de espera y costos operativos.
+- Mejora el autoservicio y la satisfacción del cliente.
+- Enruta llamadas con contexto y prioridad.
+- Escala en temporadas de alta demanda.
+
+### Componentes clave de la solución
+
+1. **PBX/IVR** en nube privada (alta disponibilidad).
+2. **Base de datos** y API segura para consultas de pedidos.
+3. **Integración con ERP** (REQ-COM-01).
+4. **ACD** para colas y enrutamiento.
+5. **Monitoreo y registros** en SIEM.
+
+### Lógica de diseño
+
+- Autoservicio para consultas de pedido con NIT y número.
+- Separación de flujos: clientes, proveedores y soporte.
+- Alta disponibilidad en datacenters separados.
+
+### Alternativas posibles
+
+1. **IVR básica sin ASR** (solo DTMF) para reducir complejidad.
+2. **Centro de contacto local** con PBX tradicional.
+3. **IVR híbrida** (PBX local + motor TTS/ASR autohospedado).
+
+### Posibles mejoras
+
+- Analítica de llamadas y mejora continua del menú.
+- Detección de intención con NLP autohospedado.
+- Integración con CRM para personalización.
+
+### Limitaciones
+
+- Requiere mantenimiento de flujos y grabaciones.
+- Puede frustrar usuarios si el menú es muy largo.
+- ASR/TTS autohospedado demanda recursos computacionales.
+
+## REQ-COM-03: Servicio de Correo Corporativo Empresarial
+
+Se implementará una solución de correo electrónico **de alta disponibilidad** basada en **estándares de código abierto**, evitando costos de licenciamiento masivo sin sacrificar robustez. El acceso será **exclusivamente por webmail** ligero, optimizado para **clientes livianos** en líneas de producción. La política de seguridad indica: **envío permitido a dominios internos y externos** y **recepción denegada de correos provenientes de dominio externo**.
+
+### Componentes clave de la solución
+
+1. **MTA** (Postfix o Exim) en HA para envío y enrutamiento.
+2. **IMAP/POP** (Dovecot) para almacenamiento y acceso.
+3. **Webmail ligero** (Roundcube o RainLoop) optimizado para thin clients.
+4. **Antispam/Antimalware** (Rspamd/ClamAV).
+5. **Directorios e identidad** (AD/LDAP) para autenticación.
+6. **Balanceadores y clúster** en dos datacenters.
+7. **Backups y retención** con snapshots y cifrado.
+
+### Lógica de diseño
+
+- **Alta disponibilidad** con nodos redundantes en DC1/DC2.
+- **Webmail-only** reduce dependencia de clientes locales y facilita soporte.
+- **Política de flujo**: salida permitida a cualquier dominio; **entrada externa bloqueada**.
+- **Seguridad**: TLS, SPF/DKIM/DMARC para reputación y control de salida.
+
+### Reglas de flujo (política aprobada)
+
+- **Inbound externo**: denegado (bloqueo por dominio de origen externo).
+- **Inbound interno**: permitido.
+- **Outbound interno y externo**: permitido.
+
+### Alternativas posibles
+
+1. **Correo híbrido** (núcleo on‑prem + relay en nube privada).
+2. **Groupware open source** con calendarios integrados (Zimbra/Nextcloud Mail).
+3. **Cluster de correo activo‑activo** con almacenamiento distribuido.
+
+### Posibles mejoras
+
+- Archivado legal (eDiscovery) y retención avanzada.
+- DLP para evitar fuga de información sensible.
+- Seguridad avanzada con sandbox de adjuntos.
+
+### Limitaciones
+
+- Bloquear correo entrante externo puede afectar comunicaciones con clientes/proveedores.
+- Operación en HA requiere monitoreo y personal especializado.
+- Webmail-only puede ser menos cómodo para usuarios avanzados.
+
+## REQ-COM-04: Software de Mesa de Ayuda en Colombia
+
+La mesa de ayuda debe operar en **nube privada** (no SaaS), brindando soporte **Nivel 1 y 2** a la fuerza de ventas y al personal local. Se implementará como una plataforma **ITSM** con gestión de tickets, base de conocimiento, SLAs y métricas operativas.
+
+### ¿Qué son los servicios informáticos gestionados en la nube?
+
+Son servicios donde un equipo especializado administra infraestructura, seguridad y aplicaciones **en un entorno cloud** (privado o híbrido), permitiendo a la organización enfocarse en su operación principal.
+
+### Componentes básicos de los servicios informáticos gestionados en la nube
+
+- **Gestión y supervisión de infraestructuras**.
+- **Seguridad en la nube y supervisión del cumplimiento**.
+- **Optimización del rendimiento y escalado**.
+- **Copias de seguridad y recuperación ante desastres**.
+- **Gestión y optimización de costes**.
+- **Soporte técnico y respuesta a incidentes 24/7**.
+- **Gestión y actualización de aplicaciones**.
+
+### 5 ventajas clave de los servicios informáticos gestionados en la nube
+
+1. **Optimización de costes** mediante análisis continuo de consumo.
+2. **Seguridad y cumplimiento mejorados** con controles centralizados.
+3. **Escalabilidad y flexibilidad** según demanda.
+4. **Acceso a conocimientos especializados**.
+5. **Fiabilidad y rendimiento mejorados** por operación proactiva.
+
+### Tendencias futuras de los servicios informáticos gestionados en la nube
+
+- **Integración y automatización de IA**.
+- **Edge computing** para latencias bajas.
+- **Sostenibilidad** y eficiencia energética.
+- Gestión proactiva basada en telemetría avanzada.
+
+### ¿En qué se diferencian los servicios gestionados en la nube del uso directo del proveedor?
+
+- En servicios gestionados hay **operación 24/7**, gobierno, seguridad y soporte especializado.
+- El uso directo exige que la empresa asuma **toda la operación** y el conocimiento técnico.
+
+### ¿Qué tipos de cargas de trabajo se adaptan mejor a servicios gestionados?
+
+- Sistemas críticos con SLA altos (ERP, correo, ITSM).
+- Plataformas con alta variabilidad de demanda.
+- Infraestructura regulada o con auditorías frecuentes.
+
+### ¿Cómo abordan los servicios gestionados en la nube los problemas de seguridad?
+
+- Monitoreo continuo y gestión de vulnerabilidades.
+- Controles de acceso y cumplimiento.
+- Respuesta a incidentes y respaldo automatizado.
+
+### Componentes clave de la solución (Mesa de ayuda)
+
+1. **Plataforma ITSM** (código abierto) en nube privada.
+2. **Portal de autoservicio** con base de conocimiento.
+3. **Catálogo de servicios** y flujos de aprobación.
+4. **Integración con AD/LDAP** para SSO.
+5. **Motor de reportes y SLAs**.
+6. **Backups y DR** en el segundo datacenter.
+
+### Lógica de diseño
+
+- Nube privada para cumplir la restricción de **no SaaS**.
+- Soporte L1/L2 con flujos estandarizados.
+- Integración con monitoreo y SIEM para trazabilidad.
+
+### Alternativas posibles
+
+1. **ITSM modular** con solo ticketing y conocimiento.
+2. **Solución híbrida** (núcleo local + módulos en nube privada).
+3. **Plataforma de código abierto** con desarrollo interno adicional.
+
+### Posibles mejoras
+
+- Automatización con **chatbots** internos.
+- Integración con inventario de activos (CMDB).
+- Análisis predictivo de incidentes.
+
+### Limitaciones
+
+- Requiere personal para administración continua.
+- La experiencia de usuario depende del diseño del portal.
+- Integraciones avanzadas demandan mayor esfuerzo técnico.
+
+## REQ-OP-01: Sistema de gestión de aprendizaje (LMS)
+
+El LMS se desplegará en **nube pública** como instancia dedicada para la sede Colombia, soportando picos de **hasta 500 empleados concurrentes** durante períodos de capacitación en horario laboral. Se prioriza elasticidad, disponibilidad y costos operativos previsibles, manteniendo controles de seguridad equivalentes a on‑premises.
+
+### ¿Qué es una nube pública?
+
+El proveedor de nube **posee y administra** los centros de datos y el hardware donde se ejecutan las cargas de trabajo. Ofrece conectividad de alta capacidad, administra la capa de **virtualización** y opera un modelo **multi‑tenant**, donde los recursos se aprovisionan bajo demanda a través de autoservicio.
+
+### Servicios de nube pública
+
+- **Infraestructura como servicio (IaaS)**: recursos de cómputo, red y almacenamiento bajo demanda (incluye bare metal o virtualizado).
+- **Plataforma como servicio (PaaS)**: plataforma completa para construir, desplegar y operar aplicaciones sin gestionar hardware.
+
+### Nube pública frente a nube privada
+
+**Ventajas de nube privada:**
+
+- Mayor personalización de infraestructura.
+- Más control (detrás del firewall del inquilino).
+- Percepción de cumplimiento simplificado.
+
+**Cuándo elegir nube pública:**
+
+- Se requiere **escalabilidad/elasticidad** rápida.
+- Se busca evitar CAPEX y preferir OPEX.
+- Se necesita acceso a recursos avanzados del proveedor.
+
+### Seguridad en la nube pública
+
+Los proveedores ofrecen **controles certificados** y servicios de seguridad avanzados. Con contenedores y arquitecturas nativas, es posible lograr una postura de seguridad equivalente o superior a on‑premises mediante:
+
+- Cifrado en tránsito y en reposo.
+- WAF y protección DDoS.
+- Monitorización y cumplimiento continuo.
+
+### Componentes clave de la solución (LMS)
+
+1. **Instancia LMS dedicada** en nube pública (IaaS/PaaS).
+2. **Base de datos gestionada** con backups automáticos.
+3. **Balanceador de carga** y autoescalado.
+4. **WAF/Firewall** para protección L7.
+5. **Integración con SSO** (AD/LDAP federado).
+6. **Monitoreo y logs** centralizados.
+
+### Lógica de diseño
+
+- Nube pública permite **elasticidad** ante picos de capacitación.
+- Instancia exclusiva garantiza **aislamiento** de datos.
+- Autoscaling reduce costos en periodos de baja demanda.
+
+### Alternativas posibles
+
+1. **LMS on‑premises** en nube privada (más control, menos elasticidad).
+2. **LMS híbrido** (contenido en nube pública, usuarios en privada).
+3. **Contenedores gestionados** para despliegue portable.
+
+### Posibles mejoras
+
+- CDN para distribución de contenido multimedia.
+- Analítica avanzada de aprendizaje.
+- Integración con HRM para planes de capacitación automáticos.
+
+### Limitaciones
+
+- Dependencia de conectividad a Internet.
+- Costos variables si no se controlan escalados.
+- Requiere gestión de identidad y permisos robusta.
+
+## REQ-OP-02: Sistema de gestión de contenidos (CMS)
+
+El CMS se desplegará en **nube pública** para la intranet de la sede Colombia, permitiendo publicar información interna de forma ágil. Se prioriza elasticidad, disponibilidad y costos operativos previsibles.
+
+### ¿Qué son los servicios de nube pública?
+
+Son recursos de computación (servidores, almacenamiento, redes y aplicaciones) **provistos por un proveedor** y disponibles bajo demanda a través de Internet. Se consumen con modelo **pago por uso**, permitiendo a las organizaciones enfocarse en objetivos estratégicos.
+
+### Tipos de servicios de nube pública
+
+1. **Platform as a Service (PaaS)**
+2. **Infrastructure as a Service (IaaS)**
+3. **Storage as a Service**
+4. **Database as a Service**
+5. **Backup as a Service**
+6. **Security as a Service**
+7. **Function as a Service (FaaS)**
+8. **Disaster Recovery as a Service (DRaaS)**
+
+### Componentes clave de la solución (CMS)
+
+1. **CMS open source** desplegado en IaaS/PaaS.
+2. **Base de datos gestionada** (DBaaS).
+3. **Almacenamiento de contenido** (Storage as a Service).
+4. **CDN opcional** para distribución rápida.
+5. **WAF/Seguridad** (Security as a Service).
+6. **Backups automáticos** (Backup as a Service).
+
+### Lógica de diseño
+
+- La nube pública permite **rápida publicación** y escalado.
+- El modelo pay‑as‑you‑go reduce costos fijos.
+- Controles de seguridad centralizados mantienen la integridad de la intranet.
+
+### Alternativas posibles
+
+1. **CMS en nube privada** (más control, menos elasticidad).
+2. **CMS híbrido** (contenido en nube pública, autenticación en privada).
+3. **Headless CMS** con frontend desacoplado.
+
+### Posibles mejoras
+
+- Integración con SSO corporativo.
+- Analítica de consumo de contenidos.
+- Automatización de despliegues (CI/CD).
+
+### Limitaciones
+
+- Dependencia de conectividad a Internet.
+- Riesgo de costos elevados si no se controla el consumo.
+- Requiere políticas claras de publicación y revisión.
