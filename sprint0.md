@@ -767,3 +767,248 @@ Son recursos de computación (servidores, almacenamiento, redes y aplicaciones) 
 - Dependencia de conectividad a Internet.
 - Riesgo de costos elevados si no se controla el consumo.
 - Requiere políticas claras de publicación y revisión.
+
+## REQ-ADM-01: ¿Qué es la estandarización de sistemas operativos?
+
+La estandarización de sistemas operativos es la definición formal de plataformas autorizadas para servidores y dispositivos de usuario, garantizando compatibilidad, seguridad, soporte técnico y gobernanza tecnológica. En este proyecto, se limita explícitamente el uso a sistemas aprobados para reducir superficie de ataque, facilitar administración centralizada y asegurar cumplimiento normativo.
+
+### El objetivo es:
+
+- Reducir complejidad operativa.
+- Facilitar gestión mediante políticas centralizadas.
+- Asegurar compatibilidad con herramientas corporativas.
+- Mantener soporte oficial y actualizaciones de seguridad.
+
+### Sistemas operativos autorizados
+
+#### Dispositivos de usuario:
+
+- Estaciones de trabajo / Laptops → Windows 10/11 Professional.
+- Terminales brutas (thin clients) → Lubuntu o Thinstation.
+- Celulares inteligentes → Android corporativo.
+
+#### Servidores autorizados:
+
+- Windows Server 2019 / 2022.
+- Ubuntu Server LTS.
+- CentOS (cuando sea estrictamente necesario).
+
+### Lógica de diseño
+
+- Windows Professional permite unión a dominio y aplicación de GPO.
+- Thin clients reducen almacenamiento local y riesgos de fuga de información.
+- Android corporativo se integra con MDM y VPN.
+- Ubuntu Server LTS ofrece estabilidad, seguridad y ausencia de licenciamiento.
+- Windows Server se utiliza donde se requiere integración nativa con Active Directory.
+
+### Componentes clave de la solución
+
+- Active Directory para gestión centralizada.
+- Imágenes estandarizadas para despliegue.
+- MDM para dispositivos móviles.
+- Control de versiones y parches.
+- Inventario de activos (CMDB).
+
+### Alternativas posibles
+
+- Estandarización 100% Linux (mayor ahorro, menor compatibilidad con entorno Windows).
+- Uso de virtualización completa de escritorios (VDI).
+- Migración futura a Windows Server Core para menor superficie de ataque.
+
+### Posibles mejoras
+
+- Automatización de despliegues mediante IaC.
+- Implementación de hardening CIS Benchmarks.
+- Gestión centralizada de parches automatizada.
+
+### Limitaciones
+
+- Dependencia de licencias Windows para usuarios.
+- Necesidad de capacitación técnica especializada.
+- Compatibilidad limitada con software heredado.
+
+---
+
+## REQ-ADM-02: ¿Qué es la prohibición de software de acceso remoto?
+
+La prohibición de software de acceso remoto consiste en impedir la instalación y ejecución de aplicaciones de escritorio remoto no autorizadas (TeamViewer, AnyDesk, LogMeIn, Chrome Remote Desktop, etc.) para evitar accesos no auditados y riesgos de fuga de información.
+
+El objetivo es garantizar que todo acceso administrativo se realice exclusivamente por canales controlados y auditables.
+
+### Lógica de diseño
+
+- Todo acceso remoto debe pasar por VPN corporativa.
+- Se bloquea instalación por GPO/AppLocker.
+- Se restringen privilegios administrativos locales.
+- Se bloquean conexiones salientes a servidores conocidos de herramientas remotas.
+
+### Componentes clave de la solución
+
+- GPO con Software Restriction Policies o AppLocker.
+- Firewall perimetral con listas de bloqueo.
+- Inspección SSL/TLS.
+- SIEM para detección de intentos de instalación.
+- Políticas disciplinarias formales.
+
+### Alternativas posibles
+
+- Lista blanca (allow-list) en lugar de lista negra.
+- NAC con control de aplicaciones por identidad.
+- EDR con bloqueo dinámico de procesos no autorizados.
+
+### Posibles mejoras
+
+- Integración con EDR/XDR corporativo.
+- Automatización de alertas en SIEM.
+- Implementación de Zero Trust para endpoints.
+
+### Limitaciones
+
+- Usuarios pueden intentar evasión con aplicaciones portables.
+- Requiere actualización constante de listas de bloqueo.
+- Puede generar resistencia del usuario final.
+
+---
+
+## REQ-ADM-03: ¿Qué es la estandarización de gestión remota?
+
+La estandarización de gestión remota define los protocolos y rutas autorizadas para la administración de infraestructura, limitando el acceso exclusivamente a SSH (Linux) y RDP (Windows) mediante una red de gestión o VPN administrativa.
+
+El objetivo es eliminar accesos informales, reducir exposición y centralizar auditoría.
+
+### Arquitectura de gestión
+
+- Se implementa una Zona de Gestión (MZ) con VLAN dedicada.
+- Acceso administrativo solo vía VPN con MFA.
+- Servidores accesibles únicamente desde la MZ.
+- Registro completo de sesiones.
+
+### Protocolos autorizados
+
+- SSH (Linux).
+- RDP (Windows).
+- Prohibido cualquier otro protocolo remoto.
+
+### Componentes clave de la solución
+
+- VLAN exclusiva de gestión.
+- Bastion host / Jump server.
+- VPN administrativa con 2FA.
+- Registro de sesiones.
+- Integración con SIEM.
+
+### Lógica de diseño
+
+- Principio de mínimo privilegio.
+- Separación total entre tráfico productivo y administrativo.
+- Reducción de superficie de ataque.
+- Auditoría obligatoria.
+
+### Alternativas posibles
+
+- Acceso mediante bastion único en lugar de VLAN completa.
+- Implementación de PAM (Privileged Access Management).
+- ZTNA administrativo.
+
+### Posibles mejoras
+
+- Grabación completa de sesiones SSH/RDP.
+- Gestión de accesos temporales (Just-In-Time).
+- Integración con bóveda de secretos.
+
+### Limitaciones
+
+- Mayor complejidad de red.
+- Dependencia de disponibilidad de VPN.
+- Requiere personal capacitado en segmentación.
+
+---
+
+## REQ-ADM-04: ¿Qué es un sistema centralizado de logs y auditoría?
+
+Un sistema centralizado de logs (SIEM) es una plataforma que recopila, indexa y correlaciona eventos de múltiples fuentes para detectar incidentes, cumplir auditorías y facilitar investigaciones forenses.
+
+En esta solución, permite correlacionar eventos entre firewalls, servidores, ERP, VPN y servicios críticos.
+
+### Componentes clave de la solución
+
+- Servidor SIEM (ELK o equivalente).
+- Agentes de recolección (Filebeat, Winlogbeat).
+- Base de datos indexada.
+- Dashboards personalizados.
+- Alertas automáticas.
+
+### Lógica de diseño
+
+- Centralización de logs en la Zona de Gestión.
+- Retención mínima de 12 meses.
+- Alertas por comportamiento anómalo.
+- Correlación de intentos fallidos y accesos administrativos.
+
+### Alternativas posibles
+
+- SIEM comercial on-prem.
+- Plataforma open source alternativa.
+- Sistema distribuido con replicación en ambos datacenters.
+
+### Posibles mejoras
+
+- Integración con Threat Intelligence.
+- UEBA (análisis de comportamiento).
+- Automatización de respuesta (SOAR).
+
+### Limitaciones
+
+- Alto consumo de almacenamiento.
+- Requiere ajuste constante de reglas.
+- Necesita analistas capacitados.
+
+---
+
+## REQ-ADM-05: ¿Qué es el monitoreo de TI?
+
+El monitoreo de TI es el proceso continuo de supervisión del estado y desempeño de servidores, red y servicios para garantizar disponibilidad y detectar fallos antes de que impacten la operación.
+
+Este sistema será operado por el NOC corporativo.
+
+### Métricas monitoreadas
+
+- Uso de CPU.
+- Consumo de memoria.
+- Espacio en disco.
+- Ancho de banda.
+- Disponibilidad de servicios.
+- Estado de bases de datos.
+
+### Componentes clave de la solución
+
+- Plataforma de monitoreo (Zabbix o equivalente).
+- Agentes en cada servidor.
+- Dashboard NOC.
+- Sistema de alertas escalables.
+- Integración con Help Desk.
+
+### Lógica de diseño
+
+- Monitoreo proactivo 24/7.
+- Umbrales definidos por criticidad.
+- Escalamiento automático a soporte L1/L2.
+- Integración con SIEM para correlación.
+
+### Alternativas posibles
+
+- Monitoreo basado en SNMP únicamente.
+- Plataforma APM avanzada.
+- Monitoreo híbrido con telemetría cloud.
+
+### Posibles mejoras
+
+- Automatización de remediación.
+- Predicción de fallos mediante IA.
+- Capacity planning automatizado.
+
+### Limitaciones
+
+- Puede generar falsos positivos.
+- Requiere ajuste de umbrales.
+- Dependencia de agentes correctamente configurados.
