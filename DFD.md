@@ -6,11 +6,6 @@
 ## Diagrama de Flujo de Datos - Nivel 0 (Context Diagram)
 
 ```mermaid
----
-config:
-  look: neo
-  theme: neo
----
 graph
     Users["👥 Usuarios Externos<br/>(Clientes, Vendedores,<br/>Socios)"]
     Employees["👨‍💼 Empleados Internos<br/>(10,000 personas)"]
@@ -34,12 +29,7 @@ graph
 ## Diagrama de Flujo de Datos - Nivel 1 (Zonas de Seguridad)
 
 ```mermaid
----
-config:
-  look: neo
-  theme: neo
----
-graph LR
+graph
     Internet["🌐 Zona Pública<br/>(PZ)"]
     
     subgraph Datacenter ["INFRAESTRUCTURA INTERNA - NUBE PRIVADA"]
@@ -137,12 +127,7 @@ graph LR
 ## Diagrama de Flujo de Datos - Nivel 2 (Procesos Detallados)
 
 ```mermaid
----
-config:
-  theme: neo
-  look: neo
----
-graph LR
+graph
  subgraph ENTRADA["📥 ENTRADA DE DATOS"]
         UsuarioInterno["Usuario LAN"]
         UsuarioVPN["Usuario VPN Remoto"]
