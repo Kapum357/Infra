@@ -96,5 +96,3 @@ Este inventario incluye:
 
 ---
 
-## 5) Nota de uso en el documento final
-Este inventario puede usarse como base para la **Matriz de aprovisionamiento** (Sprint 0), agregando en Sprint 1: cores, RAM, disco y sistema operativo por cada servidor.
