@@ -65,9 +65,3 @@ Modelo recomendado:
 - Monitoreo unificado desde NOC.
 
 ---
-
-## 5) Criterio de cumplimiento del punto solicitado
-Se cumple el punto porque:
-1. Se identifican explícitamente los servicios locales en **ambos datacenters**.
-2. Se separan claramente los servicios de **nube pública** que sí aplican (LMS/CMS).
-3. Se define modo de disponibilidad y observaciones de operación para cada servicio.
