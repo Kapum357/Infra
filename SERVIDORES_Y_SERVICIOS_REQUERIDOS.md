@@ -56,20 +56,20 @@ Este inventario incluye:
 
 ## 3) Servicios mínimos obligatorios por categoría
 
-### Red y seguridad
-- NGFW + WAF + VPN concentrador + segmentación VLAN + ACL inter-zona.
-- AD centralizado + GPO + MFA + repositorio software autorizado.
+- **Red y seguridad**
+    - NGFW + WAF + VPN concentrador + segmentación VLAN + ACL inter-zona.
+    - AD centralizado + GPO + MFA + repositorio software autorizado.
 
-### Comunicaciones y negocio
-- ERP (app + DB + réplica), IVR con API de pedidos.
-- Correo open source en HA con acceso exclusivo por webmail.
-- Mesa de ayuda en nube privada.
+- **Comunicaciones y negocio**
+    - ERP (app + DB + réplica), IVR con API de pedidos.
+    - Correo open source en HA con acceso exclusivo por webmail.
+    - Mesa de ayuda en nube privada.
 
-### Operación y administración
-- SIEM centralizado con retención y auditoría.
-- Plataforma de monitoreo NOC para todos los servidores.
-- Bastion para administración SSH/RDP.
-- Backup inmutable y plan de recuperación.
+- **Operación y administración**
+    - SIEM centralizado con retención y auditoría.
+    - Plataforma de monitoreo NOC para todos los servidores.
+    - Bastion para administración SSH/RDP.
+    - Backup inmutable y plan de recuperación.
 
 ---
 
@@ -93,6 +93,3 @@ Este inventario incluye:
 | REQ-ADM-03 | Sí |
 | REQ-ADM-04 | Sí |
 | REQ-ADM-05 | Sí |
-
----
-

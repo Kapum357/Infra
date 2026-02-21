@@ -46,15 +46,15 @@ Modelo recomendado:
 
 ## 3) Separación por entorno
 
-### Servicios locales (nube privada en DC1/DC2)
-- Red/seguridad: NGFW, WAF, VPN, core L3.
-- Identidad y control: AD/DNS, MFA, GPO, bastion.
-- Negocio crítico: ERP, IVR, correo, help desk.
-- Operación TI: SIEM, NOC, backup, repositorio de software autorizado.
+- **Servicios locales (nube privada en DC1/DC2)**
+    - Red/seguridad: NGFW, WAF, VPN, core L3.
+    - Identidad y control: AD/DNS, MFA, GPO, bastion.
+    - Negocio crítico: ERP, IVR, correo, help desk.
+    - Operación TI: SIEM, NOC, backup, repositorio de software autorizado.
 
-### Servicios en nube pública (si los hay)
-- LMS completo (app + DB).
-- CMS completo (app + DB).
+- **Servicios en nube pública (si los hay)**
+    - LMS completo (app + DB).
+    - CMS completo (app + DB).
 
 ---
 
@@ -63,5 +63,3 @@ Modelo recomendado:
 - Canal seguro privado↔público (VPN S2S o equivalente).
 - Envío de logs de LMS/CMS al SIEM corporativo.
 - Monitoreo unificado desde NOC.
-
----
