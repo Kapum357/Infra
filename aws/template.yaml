@@ -1,0 +1,604 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: LANgustino DEV (AntiPinzas) - 6 EC2 en AWS Academy Sandbox, sin IAM, sin RDS, sin NAT Gateway.
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Default: vockey
+  DuckDnsDomain:
+    Type: String
+    AllowedPattern: "^[a-z0-9-]{1,63}$"
+    Description: Subdominio DuckDNS sin el sufijo .duckdns.org
+  DuckDnsToken:
+    Type: String
+    NoEcho: true
+    AllowedPattern: "^[0-9a-f-]{36}$"
+  AdminCidr:
+    Type: String
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/32$"
+    Description: IP publica del administrador en formato /32
+  AcmeStage:
+    Type: String
+    Default: staging
+    AllowedValues: [staging, production]
+  EnableBreakGlass:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: SSH de emergencia al Edge solo desde AdminCidr
+  UbuntuAmi:
+    Type: AWS::EC2::Image::Id
+  WindowsAmi:
+    Type: AWS::EC2::Image::Id
+  EdgSecrets:
+    Type: String
+    NoEcho: true
+    MaxLength: 4096
+  AdPfx:
+    Type: String
+    NoEcho: true
+    MaxLength: 4096
+  AdSecrets:
+    Type: String
+    NoEcho: true
+    MaxLength: 4096
+  DbSecrets:
+    Type: String
+    NoEcho: true
+    MaxLength: 4096
+  ErpSecrets:
+    Type: String
+    NoEcho: true
+    MaxLength: 4096
+  CldSecrets:
+    Type: String
+    NoEcho: true
+    MaxLength: 4096
+  OpsSecrets:
+    Type: String
+    NoEcho: true
+    MaxLength: 4096
+
+Conditions:
+  BreakGlass: !Equals [!Ref EnableBreakGlass, "true"]
+
+Resources:
+  # ------------------------------------------------------------------ red
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: langustino-dev-vpc}]
+  Igw:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{Key: Name, Value: langustino-dev-igw}]
+  IgwAttach:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref Igw
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.10.0/24
+      AvailabilityZone: !Sub "${AWS::Region}a"
+      Tags: [{Key: Name, Value: zap-dmz}]
+  AppSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.20.0/24
+      AvailabilityZone: !Sub "${AWS::Region}a"
+      Tags: [{Key: Name, Value: rz-sz-app}]
+  DataSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.30.0/24
+      AvailabilityZone: !Sub "${AWS::Region}a"
+      Tags: [{Key: Name, Value: hrz-mz-datos}]
+  PublicRt:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{Key: Name, Value: rt-publica}]
+  PrivateRt:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{Key: Name, Value: rt-privada}]
+  PublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: IgwAttach
+    Properties:
+      RouteTableId: !Ref PublicRt
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Igw
+  PrivateRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateRt
+      DestinationCidrBlock: 0.0.0.0/0
+      InstanceId: !Ref Edg
+  PublicAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      RouteTableId: !Ref PublicRt
+  AppAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref AppSubnet
+      RouteTableId: !Ref PrivateRt
+  DataAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref DataSubnet
+      RouteTableId: !Ref PrivateRt
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3"
+      VpcEndpointType: Gateway
+      RouteTableIds: [!Ref PublicRt, !Ref PrivateRt]
+
+  # ------------------------------------------------------------------ S3 (sin roles: solo via endpoint)
+  Bucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules: [{Id: respaldos, Status: Enabled, Prefix: backups/, ExpirationInDays: 7}]
+      Tags: [{Key: Name, Value: langustino-estaticos}]
+  BucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Bucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: BootstrapLectura
+            Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "arn:aws:s3:::${Bucket}/bootstrap/*"
+            Condition:
+              StringEquals: {"aws:SourceVpce": !Ref S3Endpoint}
+          - Sid: EstaticosCld
+            Effect: Allow
+            Principal: "*"
+            Action: [s3:GetObject, s3:PutObject]
+            Resource:
+              - !Sub "arn:aws:s3:::${Bucket}/static/*"
+              - !Sub "arn:aws:s3:::${Bucket}/moodledata/*"
+            Condition:
+              StringEquals: {"aws:SourceVpce": !Ref S3Endpoint}
+              IpAddress: {"aws:VpcSourceIp": 10.0.20.20/32}
+          - Sid: ListaCld
+            Effect: Allow
+            Principal: "*"
+            Action: s3:ListBucket
+            Resource: !Sub "arn:aws:s3:::${Bucket}"
+            Condition:
+              StringEquals: {"aws:SourceVpce": !Ref S3Endpoint}
+              IpAddress: {"aws:VpcSourceIp": 10.0.20.20/32}
+          - Sid: RespaldosErp
+            Effect: Allow
+            Principal: "*"
+            Action: [s3:GetObject, s3:PutObject]
+            Resource: !Sub "arn:aws:s3:::${Bucket}/backups/erp/*"
+            Condition:
+              StringEquals: {"aws:SourceVpce": !Ref S3Endpoint}
+              IpAddress: {"aws:VpcSourceIp": 10.0.20.10/32}
+          - Sid: RespaldosCld
+            Effect: Allow
+            Principal: "*"
+            Action: [s3:GetObject, s3:PutObject]
+            Resource: !Sub "arn:aws:s3:::${Bucket}/backups/cld/*"
+            Condition:
+              StringEquals: {"aws:SourceVpce": !Ref S3Endpoint}
+              IpAddress: {"aws:VpcSourceIp": 10.0.20.20/32}
+          - Sid: RespaldosOps
+            Effect: Allow
+            Principal: "*"
+            Action: [s3:GetObject, s3:PutObject]
+            Resource: !Sub "arn:aws:s3:::${Bucket}/backups/ops/*"
+            Condition:
+              StringEquals: {"aws:SourceVpce": !Ref S3Endpoint}
+              IpAddress: {"aws:VpcSourceIp": 10.0.20.30/32}
+          - Sid: SoloTls
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!Sub "arn:aws:s3:::${Bucket}", !Sub "arn:aws:s3:::${Bucket}/*"]
+            Condition:
+              Bool: {"aws:SecureTransport": "false"}
+
+  # ------------------------------------------------------------------ security groups
+  BaseSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Identidad comun de hosts privados
+      VpcId: !Ref Vpc
+      Tags: [{Key: Name, Value: sg-base}]
+  EdgSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ZAP - Caddy, OpenVPN, Squid, NAT
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: ACME y redireccion}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS}
+        - {IpProtocol: udp, FromPort: 1194, ToPort: 1194, CidrIp: 0.0.0.0/0, Description: OpenVPN 2FA}
+        - {IpProtocol: udp, FromPort: 5060, ToPort: 5060, CidrIp: 0.0.0.0/0, Description: SIP clientes IVR}
+        - {IpProtocol: udp, FromPort: 10000, ToPort: 10100, CidrIp: 0.0.0.0/0, Description: RTP clientes IVR}
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, SourceSecurityGroupId: !Ref BaseSg, Description: NAT HTTP}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, SourceSecurityGroupId: !Ref BaseSg, Description: NAT HTTPS}
+        - {IpProtocol: udp, FromPort: 123, ToPort: 123, SourceSecurityGroupId: !Ref BaseSg, Description: NAT NTP}
+        - {IpProtocol: tcp, FromPort: 3128, ToPort: 3128, SourceSecurityGroupId: !Ref BaseSg, Description: Squid}
+        - {IpProtocol: tcp, FromPort: 587, ToPort: 587, SourceSecurityGroupId: !Ref OpsSg, Description: NAT relay SMTP}
+        - {IpProtocol: tcp, FromPort: 25, ToPort: 25, SourceSecurityGroupId: !Ref OpsSg, Description: NAT SMTP saliente}
+        - {IpProtocol: tcp, FromPort: 9100, ToPort: 9100, SourceSecurityGroupId: !Ref OpsSg, Description: node_exporter}
+      Tags: [{Key: Name, Value: sg-edg}]
+  EdgBreakGlass:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: BreakGlass
+    Properties:
+      GroupId: !Ref EdgSg
+      IpProtocol: tcp
+      FromPort: 22
+      ToPort: 22
+      CidrIp: !Ref AdminCidr
+  OpsSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: RZ/SZ - correo, Zammad, IVR, observabilidad
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: 10.8.0.0/24, Description: SSH VPN admin}
+        - {IpProtocol: tcp, FromPort: 3100, ToPort: 3100, CidrIp: 10.8.0.0/24, Description: Loki VPN admin}
+        - {IpProtocol: tcp, FromPort: 9090, ToPort: 9090, CidrIp: 10.8.0.0/24, Description: Prometheus VPN admin}
+        - {IpProtocol: udp, FromPort: 5060, ToPort: 5060, CidrIp: 10.8.0.0/23, Description: SIP por VPN}
+        - {IpProtocol: udp, FromPort: 10000, ToPort: 10100, CidrIp: 10.8.0.0/23, Description: RTP por VPN}
+        - {IpProtocol: tcp, FromPort: 3100, ToPort: 3100, SourceSecurityGroupId: !Ref BaseSg, Description: Loki}
+      Tags: [{Key: Name, Value: sg-ops}]
+  OpsFromEdgWeb:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref OpsSg, IpProtocol: tcp, FromPort: 8081, ToPort: 8082, SourceSecurityGroupId: !Ref EdgSg}
+  OpsFromEdgGrafana:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref OpsSg, IpProtocol: tcp, FromPort: 3001, ToPort: 3001, SourceSecurityGroupId: !Ref EdgSg}
+  OpsFromEdgLoki:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref OpsSg, IpProtocol: tcp, FromPort: 3100, ToPort: 3100, SourceSecurityGroupId: !Ref EdgSg}
+  OpsFromEdgSip:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref OpsSg, IpProtocol: udp, FromPort: 5060, ToPort: 5060, SourceSecurityGroupId: !Ref EdgSg}
+  OpsFromEdgRtp:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref OpsSg, IpProtocol: udp, FromPort: 10000, ToPort: 10100, SourceSecurityGroupId: !Ref EdgSg}
+  AdFromEdgLdaps:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref AdSg, IpProtocol: tcp, FromPort: 636, ToPort: 636, SourceSecurityGroupId: !Ref EdgSg}
+  BaseFromOpsLinux:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref BaseSg, IpProtocol: tcp, FromPort: 9100, ToPort: 9100, SourceSecurityGroupId: !Ref OpsSg}
+  BaseFromOpsWindows:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: {GroupId: !Ref BaseSg, IpProtocol: tcp, FromPort: 9182, ToPort: 9182, SourceSecurityGroupId: !Ref OpsSg}
+  ErpSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: RZ - Odoo
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: 10.8.0.0/24, Description: SSH VPN admin}
+        - {IpProtocol: tcp, FromPort: 8069, ToPort: 8069, SourceSecurityGroupId: !Ref EdgSg, Description: Odoo}
+        - {IpProtocol: tcp, FromPort: 8072, ToPort: 8072, SourceSecurityGroupId: !Ref EdgSg, Description: Odoo websocket}
+      Tags: [{Key: Name, Value: sg-erp}]
+  CldSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Nube publica - Moodle y Wiki.js
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: 10.8.0.0/24, Description: SSH VPN admin}
+        - {IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref EdgSg, Description: Moodle}
+        - {IpProtocol: tcp, FromPort: 3000, ToPort: 3000, SourceSecurityGroupId: !Ref EdgSg, Description: Wiki.js}
+        - {IpProtocol: tcp, FromPort: 8090, ToPort: 8090, SourceSecurityGroupId: !Ref EdgSg, Description: Estaticos S3}
+      Tags: [{Key: Name, Value: sg-cld}]
+  DbSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: HRZ - PostgreSQL 16
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: 10.8.0.0/24, Description: SSH VPN admin}
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref ErpSg, Description: Odoo}
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref CldSg, Description: Moodle y Wiki.js}
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref OpsSg, Description: Zammad Roundcube IVR}
+      Tags: [{Key: Name, Value: sg-db}]
+  AdSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: MZ - AD DS, SMB y FTPS
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 3389, ToPort: 3389, CidrIp: 10.8.0.0/24, Description: RDP VPN admin}
+        - {IpProtocol: tcp, FromPort: 53, ToPort: 53, CidrIp: 10.8.0.0/24, Description: DNS}
+        - {IpProtocol: udp, FromPort: 53, ToPort: 53, CidrIp: 10.8.0.0/24, Description: DNS}
+        - {IpProtocol: tcp, FromPort: 88, ToPort: 88, CidrIp: 10.8.0.0/24, Description: Kerberos}
+        - {IpProtocol: tcp, FromPort: 389, ToPort: 389, CidrIp: 10.8.0.0/24, Description: LDAP}
+        - {IpProtocol: tcp, FromPort: 636, ToPort: 636, CidrIp: 10.8.0.0/24, Description: LDAPS}
+        - {IpProtocol: tcp, FromPort: 445, ToPort: 445, CidrIp: 10.8.0.0/24, Description: SMB 3 soporte}
+        - {IpProtocol: tcp, FromPort: 21, ToPort: 21, CidrIp: 10.8.0.0/24, Description: FTPS explicito}
+        - {IpProtocol: tcp, FromPort: 50000, ToPort: 50050, CidrIp: 10.8.0.0/24, Description: FTPS pasivo}
+      Tags: [{Key: Name, Value: sg-ad}]
+
+  # ------------------------------------------------------------------ senales de bootstrap
+  EdgHandle: {Type: "AWS::CloudFormation::WaitConditionHandle"}
+  AdHandle: {Type: "AWS::CloudFormation::WaitConditionHandle"}
+  DbHandle: {Type: "AWS::CloudFormation::WaitConditionHandle"}
+  ErpHandle: {Type: "AWS::CloudFormation::WaitConditionHandle"}
+  CldHandle: {Type: "AWS::CloudFormation::WaitConditionHandle"}
+  OpsHandle: {Type: "AWS::CloudFormation::WaitConditionHandle"}
+  EdgReady:
+    Type: AWS::CloudFormation::WaitCondition
+    DependsOn: Edg
+    Properties: {Handle: !Ref EdgHandle, Timeout: "9000"}
+  AdReady:
+    Type: AWS::CloudFormation::WaitCondition
+    DependsOn: Ad
+    Properties: {Handle: !Ref AdHandle, Timeout: "9000"}
+  DbReady:
+    Type: AWS::CloudFormation::WaitCondition
+    DependsOn: Db
+    Properties: {Handle: !Ref DbHandle, Timeout: "9000"}
+  ErpReady:
+    Type: AWS::CloudFormation::WaitCondition
+    DependsOn: Erp
+    Properties: {Handle: !Ref ErpHandle, Timeout: "9000"}
+  CldReady:
+    Type: AWS::CloudFormation::WaitCondition
+    DependsOn: Cld
+    Properties: {Handle: !Ref CldHandle, Timeout: "9000"}
+  OpsReady:
+    Type: AWS::CloudFormation::WaitCondition
+    DependsOn: Ops
+    Properties: {Handle: !Ref OpsHandle, Timeout: "9000"}
+
+  # ------------------------------------------------------------------ 6 EC2
+  Edg:
+    Type: AWS::EC2::Instance
+    DependsOn: [PublicRoute, PublicAssoc, S3Endpoint, BucketPolicy]
+    Properties:
+      ImageId: !Ref UbuntuAmi
+      InstanceType: t3.micro
+      KeyName: !Ref KeyName
+      SourceDestCheck: false
+      MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          SubnetId: !Ref PublicSubnet
+          PrivateIpAddress: 10.0.10.10
+          AssociatePublicIpAddress: true
+          GroupSet: [!Ref EdgSg]
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeType: gp2, VolumeSize: 20, DeleteOnTermination: true}
+      Tags: [{Key: Name, Value: SRVDEVEDG001}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          umask 077
+          mkdir -p /etc/langustino /opt/langustino
+          cat > /etc/langustino/env <<'EOF'
+          ROLE=edg
+          HOST_NAME=SRVDEVEDG001
+          BASE_DOMAIN=${DuckDnsDomain}.duckdns.org
+          DUCKDNS_DOMAIN=${DuckDnsDomain}
+          DUCKDNS_TOKEN=${DuckDnsToken}
+          ADMIN_CIDR=${AdminCidr}
+          ACME_STAGE=${AcmeStage}
+          BUNDLE_URL=https://${Bucket}.s3.${AWS::Region}.amazonaws.com/bootstrap/bundle.tgz
+          SIGNAL_URL='${EdgHandle}'
+          EOF
+          echo '${EdgSecrets}' | base64 -d > /etc/langustino/secrets.env
+          umask 022
+          . /etc/langustino/env
+          for i in $(seq 1 180); do curl -fsS -m 20 -o /opt/langustino/bundle.tgz "$BUNDLE_URL" && break; sleep 10; done
+          tar -xzf /opt/langustino/bundle.tgz -C /opt/langustino
+          exec bash /opt/langustino/scripts/bootstrap_common.sh
+  Ad:
+    Type: AWS::EC2::Instance
+    DependsOn: [PrivateRoute, DataAssoc, S3Endpoint, BucketPolicy]
+    Properties:
+      ImageId: !Ref WindowsAmi
+      InstanceType: t3.small
+      KeyName: !Ref KeyName
+      SubnetId: !Ref DataSubnet
+      PrivateIpAddress: 10.0.30.10
+      SecurityGroupIds: [!Ref AdSg, !Ref BaseSg]
+      MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeType: gp2, VolumeSize: 35, DeleteOnTermination: true}
+      Tags: [{Key: Name, Value: SRVDEVAD001}]
+      UserData:
+        Fn::Base64: !Sub |
+          <powershell>
+          $ErrorActionPreference = 'Stop'
+          [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+          New-Item -ItemType Directory -Force C:\langustino | Out-Null
+          icacls C:\langustino /inheritance:r /grant 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
+          [IO.File]::WriteAllBytes('C:\langustino\secrets.env', [Convert]::FromBase64String('${AdSecrets}'))
+          [IO.File]::WriteAllBytes('C:\langustino\ldaps.pfx', [Convert]::FromBase64String('${AdPfx}'))
+          Set-Content C:\langustino\signal.url '${AdHandle}'
+          $url = 'https://${Bucket}.s3.${AWS::Region}.amazonaws.com/bootstrap/gpo-hardening.ps1'
+          for ($i = 0; $i -lt 180; $i++) {
+            try { Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile C:\langustino\gpo-hardening.ps1; break } catch { Start-Sleep 10 }
+          }
+          & C:\langustino\gpo-hardening.ps1 *>> C:\langustino\bootstrap.log
+          </powershell>
+          <persist>true</persist>
+  Db:
+    Type: AWS::EC2::Instance
+    DependsOn: [PrivateRoute, DataAssoc, S3Endpoint, BucketPolicy]
+    Properties:
+      ImageId: !Ref UbuntuAmi
+      InstanceType: t3.small
+      KeyName: !Ref KeyName
+      SubnetId: !Ref DataSubnet
+      PrivateIpAddress: 10.0.30.20
+      SecurityGroupIds: [!Ref DbSg, !Ref BaseSg]
+      MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeType: gp2, VolumeSize: 30, DeleteOnTermination: true}
+      Tags: [{Key: Name, Value: SRVDEVDB001}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          umask 077
+          mkdir -p /etc/langustino /opt/langustino
+          cat > /etc/langustino/env <<'EOF'
+          ROLE=db
+          HOST_NAME=SRVDEVDB001
+          BASE_DOMAIN=${DuckDnsDomain}.duckdns.org
+          BUNDLE_URL=https://${Bucket}.s3.${AWS::Region}.amazonaws.com/bootstrap/bundle.tgz
+          SIGNAL_URL='${DbHandle}'
+          EOF
+          echo '${DbSecrets}' | base64 -d > /etc/langustino/secrets.env
+          umask 022
+          . /etc/langustino/env
+          for i in $(seq 1 180); do curl -fsS -m 20 -o /opt/langustino/bundle.tgz "$BUNDLE_URL" && break; sleep 10; done
+          tar -xzf /opt/langustino/bundle.tgz -C /opt/langustino
+          exec bash /opt/langustino/scripts/bootstrap_common.sh
+  Erp:
+    Type: AWS::EC2::Instance
+    DependsOn: [PrivateRoute, AppAssoc, S3Endpoint, BucketPolicy]
+    Properties:
+      ImageId: !Ref UbuntuAmi
+      InstanceType: t3.medium
+      KeyName: !Ref KeyName
+      SubnetId: !Ref AppSubnet
+      PrivateIpAddress: 10.0.20.10
+      SecurityGroupIds: [!Ref ErpSg, !Ref BaseSg]
+      MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeType: gp2, VolumeSize: 25, DeleteOnTermination: true}
+      Tags: [{Key: Name, Value: SRVDEVERP001}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          umask 077
+          mkdir -p /etc/langustino /opt/langustino
+          cat > /etc/langustino/env <<'EOF'
+          ROLE=erp
+          HOST_NAME=SRVDEVERP001
+          BASE_DOMAIN=${DuckDnsDomain}.duckdns.org
+          S3_BUCKET=${Bucket}
+          BUNDLE_URL=https://${Bucket}.s3.${AWS::Region}.amazonaws.com/bootstrap/bundle.tgz
+          SIGNAL_URL='${ErpHandle}'
+          EOF
+          echo '${ErpSecrets}' | base64 -d > /etc/langustino/secrets.env
+          umask 022
+          . /etc/langustino/env
+          for i in $(seq 1 180); do curl -fsS -m 20 -o /opt/langustino/bundle.tgz "$BUNDLE_URL" && break; sleep 10; done
+          tar -xzf /opt/langustino/bundle.tgz -C /opt/langustino
+          exec bash /opt/langustino/scripts/bootstrap_common.sh
+  Cld:
+    Type: AWS::EC2::Instance
+    DependsOn: [PrivateRoute, AppAssoc, S3Endpoint, BucketPolicy]
+    Properties:
+      ImageId: !Ref UbuntuAmi
+      InstanceType: t3.small
+      KeyName: !Ref KeyName
+      SubnetId: !Ref AppSubnet
+      PrivateIpAddress: 10.0.20.20
+      SecurityGroupIds: [!Ref CldSg, !Ref BaseSg]
+      MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeType: gp2, VolumeSize: 25, DeleteOnTermination: true}
+      Tags: [{Key: Name, Value: SRVDEVCLD001}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          umask 077
+          mkdir -p /etc/langustino /opt/langustino
+          cat > /etc/langustino/env <<'EOF'
+          ROLE=cld
+          HOST_NAME=SRVDEVCLD001
+          BASE_DOMAIN=${DuckDnsDomain}.duckdns.org
+          S3_BUCKET=${Bucket}
+          S3_HOST=${Bucket}.s3.${AWS::Region}.amazonaws.com
+          BUNDLE_URL=https://${Bucket}.s3.${AWS::Region}.amazonaws.com/bootstrap/bundle.tgz
+          SIGNAL_URL='${CldHandle}'
+          EOF
+          echo '${CldSecrets}' | base64 -d > /etc/langustino/secrets.env
+          umask 022
+          . /etc/langustino/env
+          for i in $(seq 1 180); do curl -fsS -m 20 -o /opt/langustino/bundle.tgz "$BUNDLE_URL" && break; sleep 10; done
+          tar -xzf /opt/langustino/bundle.tgz -C /opt/langustino
+          exec bash /opt/langustino/scripts/bootstrap_common.sh
+  Ops:
+    Type: AWS::EC2::Instance
+    DependsOn: [PrivateRoute, AppAssoc, S3Endpoint, BucketPolicy]
+    Properties:
+      ImageId: !Ref UbuntuAmi
+      InstanceType: t3.medium
+      KeyName: !Ref KeyName
+      SubnetId: !Ref AppSubnet
+      PrivateIpAddress: 10.0.20.30
+      SecurityGroupIds: [!Ref OpsSg, !Ref BaseSg]
+      MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeType: gp2, VolumeSize: 35, DeleteOnTermination: true}
+      Tags: [{Key: Name, Value: SRVDEVOPS001}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          umask 077
+          mkdir -p /etc/langustino /opt/langustino
+          cat > /etc/langustino/env <<'EOF'
+          ROLE=ops
+          HOST_NAME=SRVDEVOPS001
+          BASE_DOMAIN=${DuckDnsDomain}.duckdns.org
+          S3_BUCKET=${Bucket}
+          BUNDLE_URL=https://${Bucket}.s3.${AWS::Region}.amazonaws.com/bootstrap/bundle.tgz
+          SIGNAL_URL='${OpsHandle}'
+          EOF
+          echo '${OpsSecrets}' | base64 -d > /etc/langustino/secrets.env
+          umask 022
+          . /etc/langustino/env
+          for i in $(seq 1 180); do curl -fsS -m 20 -o /opt/langustino/bundle.tgz "$BUNDLE_URL" && break; sleep 10; done
+          tar -xzf /opt/langustino/bundle.tgz -C /opt/langustino
+          exec bash /opt/langustino/scripts/bootstrap_common.sh
+
+Outputs:
+  EdgePublicIp:
+    Value: !GetAtt Edg.PublicIp
+  BaseDomain:
+    Value: !Sub "${DuckDnsDomain}.duckdns.org"
+  BucketName:
+    Value: !Ref Bucket
+  PrivateIps:
+    Value: !Join [",", [!GetAtt Edg.PrivateIp, !GetAtt Ad.PrivateIp, !GetAtt Db.PrivateIp, !GetAtt Erp.PrivateIp, !GetAtt Cld.PrivateIp, !GetAtt Ops.PrivateIp]]
+  InstanceIds:
+    Value: !Join [",", [!Ref Edg, !Ref Ad, !Ref Db, !Ref Erp, !Ref Cld, !Ref Ops]]

@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: langustino
+    folder: NOC
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

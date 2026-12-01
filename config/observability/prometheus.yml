@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files:
+  - /etc/prometheus/alerts.yml
+scrape_configs:
+  - job_name: linux
+    static_configs:
+      - targets: ["10.0.10.10:9100"]
+        labels: {host: SRVDEVEDG001}
+      - targets: ["10.0.30.20:9100"]
+        labels: {host: SRVDEVDB001}
+      - targets: ["10.0.20.10:9100"]
+        labels: {host: SRVDEVERP001}
+      - targets: ["10.0.20.20:9100"]
+        labels: {host: SRVDEVCLD001}
+      - targets: ["10.0.20.30:9100"]
+        labels: {host: SRVDEVOPS001}
+  - job_name: windows
+    static_configs:
+      - targets: ["10.0.30.10:9182"]
+        labels: {host: SRVDEVAD001}

@@ -1,0 +1,31 @@
+groups:
+  - name: noc
+    rules:
+      - alert: HostCaido
+        expr: up == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: CpuAlta
+        expr: 100 - avg by (host) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100 > 80
+        for: 5m
+        labels: {severity: warning}
+      - alert: CpuAltaWindows
+        expr: 100 - avg by (host) (rate(windows_cpu_time_seconds_total{mode="idle"}[2m])) * 100 > 80
+        for: 5m
+        labels: {severity: warning}
+      - alert: MemoriaAlta
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+        for: 5m
+        labels: {severity: warning}
+      - alert: DiscoAlto
+        expr: (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 > 80
+        for: 1m
+        labels: {severity: critical}
+      - alert: DiscoAltoWindows
+        expr: (1 - windows_logical_disk_free_bytes{volume="C:"} / windows_logical_disk_size_bytes{volume="C:"}) * 100 > 80
+        for: 1m
+        labels: {severity: critical}
+      - alert: RedSaturada
+        expr: sum by (host) (rate(node_network_receive_bytes_total{device!="lo"}[2m])) * 8 > 500e6
+        for: 5m
+        labels: {severity: warning}

@@ -1,0 +1,55 @@
+{
+	acme_ca {$ACME_CA}
+	servers {
+		protocols h1 h2
+	}
+}
+
+(seguridad) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+erp.{$BASE_DOMAIN} {
+	import seguridad
+	reverse_proxy /websocket* 10.0.20.10:8072
+	reverse_proxy 10.0.20.10:8069
+}
+
+lms.{$BASE_DOMAIN} {
+	import seguridad
+	reverse_proxy /static/* 10.0.20.20:8090
+	reverse_proxy 10.0.20.20:8080
+}
+
+intranet.{$BASE_DOMAIN} {
+	import seguridad
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy 10.0.20.20:3000
+}
+
+mail.{$BASE_DOMAIN} {
+	import seguridad
+	reverse_proxy 10.0.20.30:8081
+}
+
+helpdesk.{$BASE_DOMAIN} {
+	import seguridad
+	reverse_proxy 10.0.20.30:8082
+}
+
+grafana.{$BASE_DOMAIN} {
+	import seguridad
+	@ajeno not remote_ip {$ADMIN_CIDR} 10.8.0.0/24
+	respond @ajeno "Acceso restringido a la red de gestion" 403
+	reverse_proxy 10.0.20.30:3001
+}

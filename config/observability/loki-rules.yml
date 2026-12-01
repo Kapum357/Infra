@@ -1,0 +1,20 @@
+groups:
+  - name: siem
+    interval: 30s
+    rules:
+      # REQ-ADM-02: intento de usar o alcanzar herramientas de acceso remoto.
+      - alert: HerramientaRemota
+        expr: >-
+          sum by (host) (count_over_time({job="squid"} |= "TCP_DENIED" |~ "(?i)teamviewer|anydesk|logmein|remotedesktop|rustdesk" [5m])) > 0
+          or sum by (host) (count_over_time({job="winevent", log="applocker"} |~ "(?i)teamviewer|anydesk|logmein|remoting_host" [5m])) > 0
+        labels: {severity: critical}
+        annotations: {summary: "Acceso remoto prohibido detectado en {{ $labels.host }}"}
+      - alert: BloqueoCuenta
+        expr: sum by (host) (count_over_time({job="winevent", log="security"} |~ "\"event_id\":4740" [10m])) > 0
+        labels: {severity: warning}
+        annotations: {summary: "Cuenta de dominio bloqueada ({{ $labels.host }})"}
+      - alert: FallosAutenticacion
+        expr: >-
+          sum by (host) (count_over_time({host=~"SRVDEV.+"} |~ "AUTH_FAILED|Failed password|authentication failure|\"event_id\":4625" [5m])) > 5
+        labels: {severity: warning}
+        annotations: {summary: "Rafaga de fallos de autenticacion en {{ $labels.host }}"}

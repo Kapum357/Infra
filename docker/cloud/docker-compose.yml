@@ -1,0 +1,61 @@
+name: cloud
+services:
+  moodle:
+    image: moodlehq/moodle-php-apache:8.3
+    restart: always
+    environment:
+      PGSSLMODE: require
+      MOODLE_DB_HOST: 10.0.30.20
+      MOODLE_DB_PASSWORD: ${MOODLE_DB_PASSWORD}
+      MOODLE_WWWROOT: https://lms.${BASE_DOMAIN}
+      PHP_INI-max_input_vars: "5000"
+      PHP_INI-memory_limit: 256M
+      PHP_INI-upload_max_filesize: 64M
+      PHP_INI-post_max_size: 64M
+    ports:
+      - "10.0.20.20:8080:80"
+    volumes:
+      - /opt/langustino/moodle:/var/www/html
+      - moodledata:/var/www/moodledata
+  wiki:
+    image: ghcr.io/requarks/wiki:2
+    restart: always
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: 10.0.30.20
+      DB_PORT: "5432"
+      DB_USER: wiki
+      DB_PASS: ${WIKI_DB_PASSWORD}
+      DB_NAME: wiki_db
+      DB_SSL: "true"
+      DB_SSL_CA: ${DB_CA_ONELINE}
+    ports:
+      - "10.0.20.20:3000:3000"
+  estaticos:
+    image: nginx:1.29-alpine
+    restart: always
+    environment:
+      S3_HOST: ${S3_HOST}
+    configs:
+      - source: estaticos-conf
+        target: /etc/nginx/templates/default.conf.template
+    ports:
+      - "10.0.20.20:8090:80"
+configs:
+  estaticos-conf:
+    content: |
+      server {
+        listen 80;
+        location /static/ {
+          limit_except GET HEAD { deny all; }
+          proxy_pass https://$${S3_HOST};
+          proxy_set_header Host $${S3_HOST};
+          proxy_set_header Authorization "";
+          proxy_ssl_server_name on;
+          proxy_hide_header x-amz-id-2;
+          proxy_hide_header x-amz-request-id;
+        }
+        location / { return 404; }
+      }
+volumes:
+  moodledata:

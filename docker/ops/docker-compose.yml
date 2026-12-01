@@ -1,0 +1,181 @@
+name: ops
+x-zammad: &zammad
+  image: ghcr.io/zammad/zammad:7.3.0-0015
+  init: true
+  restart: always
+  environment:
+    POSTGRESQL_HOST: 10.0.30.20
+    POSTGRESQL_PORT: "5432"
+    POSTGRESQL_DB: zammad_db
+    POSTGRESQL_USER: zammad
+    POSTGRESQL_PASS: ${ZAMMAD_DB_PASSWORD}
+    POSTGRESQL_OPTIONS: "?pool=20&sslmode=require"
+    POSTGRESQL_DB_CREATE: "false"
+    REDIS_URL: redis://zammad-redis:6379
+    MEMCACHE_SERVERS: zammad-memcached:11211
+    ELASTICSEARCH_ENABLED: "false"
+    NGINX_SERVER_SCHEME: https
+    ZAMMAD_FQDN: helpdesk.${BASE_DOMAIN}
+    ZAMMAD_HTTP_TYPE: https
+    ZAMMAD_WEB_CONCURRENCY: "0"
+    RAILS_TRUSTED_PROXIES: 10.0.10.10
+    TZ: America/Bogota
+  volumes:
+    - zammad-storage:/opt/zammad/storage
+  depends_on:
+    - zammad-redis
+    - zammad-memcached
+
+services:
+  mailserver:
+    image: ghcr.io/docker-mailserver/docker-mailserver:17.0.0
+    hostname: mail.${BASE_DOMAIN}
+    restart: always
+    environment:
+      OVERRIDE_HOSTNAME: mail.${BASE_DOMAIN}
+      PERMIT_DOCKER: none
+      ENABLE_CLAMAV: "0"
+      ENABLE_AMAVIS: "0"
+      ENABLE_SPAMASSASSIN: "0"
+      ENABLE_FAIL2BAN: "0"
+      ENABLE_POSTGREY: "0"
+      ENABLE_POP3: "0"
+      ENABLE_UPDATE_CHECK: "0"
+      SPOOF_PROTECTION: "1"
+      SSL_TYPE: manual
+      SSL_CERT_PATH: /etc/ssl/langustino/mail.crt
+      SSL_KEY_PATH: /etc/ssl/langustino/mail.key
+      DEFAULT_RELAY_HOST: ${RELAY_HOST:-}
+      RELAY_USER: ${RELAY_USER:-}
+      RELAY_PASSWORD: ${RELAY_PASSWORD:-}
+      POSTMASTER_ADDRESS: postmaster@${BASE_DOMAIN}
+    ports:
+      - "127.0.0.1:25:25"
+      - "127.0.0.1:587:587"
+      - "127.0.0.1:143:143"
+    volumes:
+      - mail-data:/var/mail
+      - mail-state:/var/mail-state
+      - /opt/langustino/mail/config:/tmp/docker-mailserver
+      - /opt/langustino/mail/tls:/etc/ssl/langustino:ro
+    networks:
+      default:
+        aliases: ["mail.${BASE_DOMAIN}"]
+  roundcube:
+    image: roundcube/roundcubemail:1.6.x-apache
+    restart: always
+    environment:
+      ROUNDCUBEMAIL_DB_TYPE: pgsql
+      ROUNDCUBEMAIL_DB_HOST: 10.0.30.20
+      ROUNDCUBEMAIL_DB_PORT: "5432"
+      ROUNDCUBEMAIL_DB_USER: mail
+      ROUNDCUBEMAIL_DB_PASSWORD: ${MAIL_DB_PASSWORD}
+      ROUNDCUBEMAIL_DB_NAME: mail_db
+      ROUNDCUBEMAIL_DEFAULT_HOST: tls://mail.${BASE_DOMAIN}
+      ROUNDCUBEMAIL_DEFAULT_PORT: "143"
+      ROUNDCUBEMAIL_SMTP_SERVER: tls://mail.${BASE_DOMAIN}
+      ROUNDCUBEMAIL_SMTP_PORT: "587"
+      ROUNDCUBEMAIL_SKIN: elastic
+      PGSSLMODE: require
+    ports:
+      - "10.0.20.30:8081:80"
+    volumes:
+      - /opt/langustino/mail/roundcube.inc.php:/var/roundcube/config/langustino.inc.php:ro
+      - /opt/langustino/mail/tls/mail.crt:/etc/ssl/langustino-mail.crt:ro
+    depends_on: [mailserver]
+
+  zammad-redis:
+    image: redis:8.12-alpine
+    restart: always
+    volumes: ["redis-data:/data"]
+  zammad-memcached:
+    image: memcached:1.6.45-alpine
+    command: memcached -m 64M
+    restart: always
+  zammad-init:
+    <<: *zammad
+    command: ["zammad-init"]
+    restart: on-failure
+    user: "0:0"
+  zammad-railsserver:
+    <<: *zammad
+    command: ["zammad-railsserver"]
+  zammad-scheduler:
+    <<: *zammad
+    command: ["zammad-scheduler"]
+  zammad-websocket:
+    <<: *zammad
+    command: ["zammad-websocket"]
+  zammad-nginx:
+    <<: *zammad
+    command: ["zammad-nginx"]
+    init: false
+    ports:
+      - "10.0.20.30:8082:8080"
+
+  asterisk:
+    build:
+      context: /opt/langustino
+      dockerfile: docker/ops/asterisk.Dockerfile
+    image: langustino/asterisk:18
+    network_mode: host
+    restart: always
+    environment:
+      IVR_DSN_HOST: 10.0.30.20
+      IVR_RO_PASSWORD: ${IVR_RO_PASSWORD}
+    volumes:
+      - /opt/langustino/ivr/pjsip.conf:/etc/asterisk/pjsip.conf:ro
+      - /opt/langustino/config/asterisk/modules.conf:/etc/asterisk/modules.conf:ro
+      - /opt/langustino/config/asterisk/rtp.conf:/etc/asterisk/rtp.conf:ro
+      - /opt/langustino/config/asterisk/extensions.conf:/etc/asterisk/extensions.conf:ro
+      - /opt/langustino/config/asterisk/consulta_pedido.py:/usr/share/asterisk/agi-bin/consulta_pedido.py:ro
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    restart: always
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=3d
+      - --storage.tsdb.retention.size=2GB
+    ports:
+      - "10.0.20.30:9090:9090"
+    volumes:
+      - /opt/langustino/config/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - /opt/langustino/config/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+  loki:
+    image: grafana/loki:3.7.11
+    restart: always
+    command: -config.file=/etc/loki/loki.yml
+    ports:
+      - "10.0.20.30:3100:3100"
+    volumes:
+      - /opt/langustino/config/observability/loki.yml:/etc/loki/loki.yml:ro
+      - /opt/langustino/config/observability/loki-rules.yml:/etc/loki/rules/fake/langustino.yml:ro
+      - loki-data:/loki
+  grafana:
+    image: grafana/grafana:13.3.2
+    restart: always
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_SERVER_ROOT_URL: https://grafana.${BASE_DOMAIN}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_SECURITY_COOKIE_SECURE: "true"
+    ports:
+      - "10.0.20.30:3001:3000"
+    volumes:
+      - /opt/langustino/config/observability/grafana-datasources.yml:/etc/grafana/provisioning/datasources/langustino.yml:ro
+      - /opt/langustino/config/observability/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/langustino.yml:ro
+      - /opt/langustino/config/observability/noc.json:/var/lib/grafana/dashboards/noc.json:ro
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  mail-data:
+  mail-state:
+  zammad-storage:
+  redis-data:
+  prometheus-data:
+  loki-data:
+  grafana-data:

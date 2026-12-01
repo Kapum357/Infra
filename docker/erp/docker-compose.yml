@@ -1,0 +1,19 @@
+name: erp
+services:
+  odoo:
+    image: odoo:18.0
+    restart: always
+    environment:
+      HOST: 10.0.30.20
+      PORT: "5432"
+      USER: odoo
+      PASSWORD: ${ODOO_DB_PASSWORD}
+      PGSSLMODE: require
+    command: odoo -d odoo_db --proxy-mode --workers=2 --max-cron-threads=1 --no-database-list --without-demo=all
+    ports:
+      - "10.0.20.10:8069:8069"
+      - "10.0.20.10:8072:8072"
+    volumes:
+      - odoo-filestore:/var/lib/odoo
+volumes:
+  odoo-filestore:
